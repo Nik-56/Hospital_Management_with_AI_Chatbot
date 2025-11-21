@@ -1,0 +1,35 @@
+--- SECURITY ---
+
+This prevents your secrets from being uploaded
+
+.env
+backend/.env
+
+--- PYTHON TRASH ---
+
+These are auto-generated folders that clutter the repo
+
+pycache/
+*.py[cod]
+*$py.class
+
+--- VIRTUAL ENVIRONMENT ---
+
+Your 'myenv' folder is huge and specific to your PC.
+
+Do not upload it. Other devs create their own using requirements.txt
+
+myenv/
+venv/
+env/
+
+--- IDE SETTINGS ---
+
+.vscode/
+.idea/
+
+--- ML MODELS ---
+
+These binary files can be large and change often
+
+*.pkl
