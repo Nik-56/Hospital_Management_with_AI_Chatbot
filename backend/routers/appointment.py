@@ -491,6 +491,18 @@ def get_consultation_history(
                 status_code=400, 
                 detail="Doctor must provide a 'patient_id' to view history."
             )
+        
+        has_relationship = db.query(models.Appointment).filter(
+            models.Appointment.doctor_id == current_user.id,
+            models.Appointment.patient_id == patient_id
+        ).first()
+
+        if not has_relationship:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied. You can only view history for patients who have booked an appointment with you."
+            )
+        
         query = query.filter(models.Appointment.patient_id == patient_id)
         
     elif current_user.role.value == "admin":
