@@ -10,9 +10,36 @@ router = APIRouter(
     tags=["Authentication"]
 )
 
-@router.post("/login", response_model=schemas.Token)
-def login(user_credentials: schemas.UserLogin, db: Session = Depends(database.get_db)):
+from pydantic import BaseModel
+
+class EncryptedPayload(BaseModel):
+    data: str
+
+from pydantic import BaseModel
+
+class EncryptedPayload(BaseModel):
+    data: str
+
+@router.post("/decrypt", summary="Utility for testing AES decryption")
+def test_decrypt(payload: EncryptedPayload):
+    from ..utils import encryption
+    try:
+        decrypted_dict = encryption.decrypt_payload(payload.data)
+        return {"decrypted_data": decrypted_dict}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to decrypt: {str(e)}")
+
+@router.post("/login")
+def login(payload: EncryptedPayload, db: Session = Depends(database.get_db)):
+    from ..utils import encryption
     
+    try:
+        # Decrypt incoming data (email, password, role)
+        decrypted_dict = encryption.decrypt_payload(payload.data)
+        user_credentials = schemas.UserLogin(**decrypted_dict)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid or improperly encrypted payload. Error: {str(e)}")
+
     user = db.query(models.User).filter(models.User.email == user_credentials.email).first()
 
     if not user:
@@ -35,7 +62,11 @@ def login(user_credentials: schemas.UserLogin, db: Session = Depends(database.ge
     
     access_token = create_access_token(data={"user_id": str(user.id), "role": user.role.value})
 
-    return {"access_token": access_token, "token_type": "bearer"}
+    # Encrypt the response token before sending it back
+    response_data = {"access_token": access_token, "token_type": "bearer"}
+    encrypted_response = encryption.encrypt_payload(response_data)
+
+    return {"encrypted_data": encrypted_response}
 
 @router.post("/forgot-password", response_model=schemas.MessageResponse)
 def forgot_password(request: schemas.ForgotPasswordRequest, db: Session = Depends(database.get_db)):

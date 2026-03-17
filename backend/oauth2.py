@@ -4,13 +4,10 @@ from . import schemas, database, models
 from fastapi import Depends, status, HTTPException
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
-# Assuming you have a config.py file for settings
 from .config import settings
 
-# The tokenUrl should be the full path to your login endpoint
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/auth/login')
 
-# These values should be defined in your settings file (e.g., config.py)
 SECRET_KEY = settings.secret_key
 ALGORITHM = settings.algorithm
 ACCESS_TOKEN_EXPIRE_MINUTES = settings.access_token_expire_minutes

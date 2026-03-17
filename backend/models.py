@@ -1,10 +1,10 @@
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Index
-from sqlalchemy.orm import relationship, validates
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql.expression import text
 from sqlalchemy.sql.sqltypes import TIMESTAMP, Date
 from sqlalchemy.dialects.postgresql import UUID, ENUM, JSONB
 import enum
-from .database import Base, SessionLocal
+from .database import Base
 
 class UserRole(enum.Enum):
     admin= "admin"

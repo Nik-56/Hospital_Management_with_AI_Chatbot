@@ -11,8 +11,8 @@ class Settings(BaseSettings):
     secret_key: str
     algorithm: str
     access_token_expire_minutes: int
-    sender_email: str   # Put your Gmail
-    sender_password: str   # Google App Password
+    sender_email: str
+    sender_password: str
     registration_otp_expiry: int
     google_api_key: Optional[str] = None
 

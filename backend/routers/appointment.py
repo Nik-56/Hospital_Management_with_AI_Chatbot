@@ -13,6 +13,44 @@ router = APIRouter(
     tags=["Appointments"]
 )
 
+def update_queue_positions_logic(db: Session, doctor_id: uuid.UUID):
+    """
+    Utility: Finds 'scheduled' appointments that have EXPIRED (time in the past)
+    or been CANCELLED/COMPLETED but still have a queue_position,
+    and shifts the remaining future scheduled appointments up.
+    """
+    now = datetime.now(timezone.utc)
+    
+    # 1. Identify actually expired appointments (Scheduled + Time in past)
+    # We'll mark them as 'cancelled' or just clear their queue_position
+    # For now, let's just clear their queue_position to remove them from the active queue
+    expired_count = db.query(models.Appointment).filter(
+        models.Appointment.doctor_id == doctor_id,
+        models.Appointment.status == models.AppointmentStatus.scheduled,
+        models.Appointment.appointment_time < now,
+        models.Appointment.queue_position.isnot(None)
+    ).update({models.Appointment.queue_position: None}, synchronize_session=False)
+
+    if expired_count > 0:
+        db.commit()
+    
+    # 2. Recalculate remaining queue positions for the day
+    # Get all scheduled future appointments for this doctor today, sorted by time
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    next_day = day_start + timedelta(days=1)
+    
+    active_appts = db.query(models.Appointment).filter(
+        models.Appointment.doctor_id == doctor_id,
+        models.Appointment.status == models.AppointmentStatus.scheduled,
+        models.Appointment.appointment_time >= now,
+        models.Appointment.appointment_time < next_day
+    ).order_by(models.Appointment.appointment_time.asc()).all()
+    
+    for i, appt in enumerate(active_appts):
+        appt.queue_position = i + 1
+        
+    db.commit()
+
 @router.post("/book", response_model=schemas.AppointmentOut, status_code=status.HTTP_201_CREATED)
 def book_appointment(
     appointment_data: schemas.AppointmentCreate,
@@ -267,8 +305,27 @@ def cancel_appointment(
         if current_user.role.value != "admin":
             raise HTTPException(status_code=403, detail="Not authorized")
 
-    # 3. Update Status
+    # 3. Update Status and Shift Queue
+    cancelled_pos = appointment.queue_position
     appointment.status = models.AppointmentStatus.cancelled
+    appointment.queue_position = None # Clear position for cancelled ones
+    
+    if cancelled_pos:
+        # Shift everyone who was AFTER this appointment TODAY
+        day_start = appointment.appointment_time.replace(hour=0, minute=0, second=0, microsecond=0)
+        next_day = day_start + timedelta(days=1)
+        
+        db.query(models.Appointment).filter(
+            models.Appointment.doctor_id == appointment.doctor_id,
+            models.Appointment.status == models.AppointmentStatus.scheduled,
+            models.Appointment.appointment_time >= day_start,
+            models.Appointment.appointment_time < next_day,
+            models.Appointment.queue_position > cancelled_pos
+        ).update(
+            {models.Appointment.queue_position: models.Appointment.queue_position - 1},
+            synchronize_session=False
+        )
+
     db.commit()
 
     # 4. Send Email (Background Task)
@@ -429,6 +486,28 @@ def get_appointments(
     - Patient: Can ONLY view their own booked appointments.
     """
     
+    # Logic based on Role
+    if current_user.role.value == "doctor":
+        update_queue_positions_logic(db, current_user.id)
+    elif current_user.role.value == "patient":
+        # For patients, we should update queues for all doctors they have appointments with TODAY
+        # to ensure their Pos is accurate.
+        now = datetime.now(timezone.utc)
+        day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        next_day = day_start + timedelta(days=1)
+        
+        doctor_ids = db.query(models.Appointment.doctor_id).filter(
+            models.Appointment.patient_id == current_user.id,
+            models.Appointment.status == models.AppointmentStatus.scheduled,
+            models.Appointment.appointment_time >= day_start,
+            models.Appointment.appointment_time < next_day
+        ).distinct().all()
+        
+        for (did,) in doctor_ids:
+            update_queue_positions_logic(db, did)
+    elif doctor_id:
+        update_queue_positions_logic(db, doctor_id)
+        
     # Start with a base query
     query = db.query(models.Appointment)
 

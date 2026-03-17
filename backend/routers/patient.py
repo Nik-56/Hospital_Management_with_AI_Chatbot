@@ -1,10 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
-from ..utils import utils
+from ..utils import utils, email_utils
 from .. import models, schemas, database, oauth2
 from ..models import UserRole
-from ..utils import email_utils
 
 router = APIRouter(
     prefix="/patients",

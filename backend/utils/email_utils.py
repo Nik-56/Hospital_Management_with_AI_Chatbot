@@ -99,12 +99,11 @@ def send_appointment_status_email(to_email: str, patient_name: str, doctor_name:
     """
     Sends an email notification to the patient about appointment changes.
     """
-    sender_email = "bansal562003@gmail.com" # Replace with your configured email
-    sender_password = "wzck erwt brsh irag" # Replace with your configured password
+    sender_email = "bansal562003@gmail.com" 
+    sender_password = "wzck erwt brsh irag"
     
     subject = f"Appointment {status.capitalize()} - Dr. {doctor_name}"
     
-    # Format time nicely
     time_str = appointment_time.strftime("%B %d, %Y at %I:%M %p")
     
     body = f"""
